@@ -411,3 +411,70 @@ async def test_reconnect_is_single_flight_and_stops(monkeypatch: pytest.MonkeyPa
     assert len(_reconnect_tasks()) == 1  # not one task (and one backoff step) per event
     await relay.stop()
     assert not [t for t in _reconnect_tasks() if not t.done()]
+
+
+# --- refusing to start unsecured ---------------------------------------------
+
+
+def test_relay_refuses_to_start_with_no_credential() -> None:
+    from xmpp_mcp.webhook_relay import UnsecuredRelay, check_secured
+
+    with pytest.raises(UnsecuredRelay, match="WEBHOOK_ALLOW_OPEN"):
+        check_secured(_settings())
+
+
+@pytest.mark.parametrize(
+    "credential",
+    [{"token": "t"}, {"github_secret": "s"}, {"gitlab_token": "g"}],
+)
+def test_any_one_credential_is_enough_to_start(credential: dict[str, str]) -> None:
+    from xmpp_mcp.webhook_relay import check_secured
+
+    check_secured(_settings(**credential))  # no exception
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "0.0.0.0"])
+def test_allow_open_starts_and_says_so(host: str, caplog: pytest.LogCaptureFixture) -> None:
+    from xmpp_mcp.webhook_relay import check_secured
+
+    check_secured(_settings(allow_open=True, http_host=host))
+    assert "WEBHOOK_ALLOW_OPEN" in caplog.text
+    assert ("on " + host) in caplog.text or host == "127.0.0.1"
+
+
+def test_allow_open_is_read_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("WEBHOOK_ALLOW_OPEN", "true")
+    assert _settings().allow_open is True
+
+
+def test_main_exits_2_without_a_credential(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from xmpp_mcp import webhook_relay
+
+    for var in ("WEBHOOK_TOKEN", "WEBHOOK_GITHUB_SECRET", "WEBHOOK_GITLAB_TOKEN",
+                "WEBHOOK_ALLOW_OPEN"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("WEBHOOK_XMPP_JID", "webhook@xmpp.test")
+    monkeypatch.setenv("WEBHOOK_XMPP_PASSWORD", "x")
+    monkeypatch.chdir("/")  # no stray .env
+    with pytest.raises(SystemExit) as exit_:
+        webhook_relay.main([])
+    assert exit_.value.code == 2
+    assert "refuse" in caplog.text.lower() or "No caller credential" in caplog.text
+
+
+def test_main_allow_open_flag_reaches_the_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    from xmpp_mcp import webhook_relay
+
+    seen: dict[str, object] = {}
+
+    async def fake_serve(settings: Any) -> None:
+        seen["allow_open"] = settings.allow_open
+
+    monkeypatch.setattr(webhook_relay, "serve", fake_serve)
+    monkeypatch.setenv("WEBHOOK_XMPP_JID", "webhook@xmpp.test")
+    monkeypatch.setenv("WEBHOOK_XMPP_PASSWORD", "x")
+    monkeypatch.chdir("/")
+    webhook_relay.main(["--allow-open"])
+    assert seen == {"allow_open": True}

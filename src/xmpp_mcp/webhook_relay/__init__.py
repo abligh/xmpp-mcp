@@ -50,7 +50,9 @@ from .relay import (
     NameNotFound,
     NameResolutionError,
     Outgoing,
+    UnsecuredRelay,
     WebhookRelay,
+    check_secured,
     serve,
 )
 from .routes import Route, RouteError, load_routes, parse_routes
@@ -64,7 +66,7 @@ from .stanza import format_body, format_verbatim, scrub, truncate_to_bytes, xml_
 __all__ = [
     "GENERIC", "PROVIDERS", "Provider", "detect",
     "VERBATIM_HEADER", "NameAmbiguous", "NameNotFound", "NameResolutionError",
-    "Outgoing", "WebhookRelay", "serve",
+    "Outgoing", "UnsecuredRelay", "WebhookRelay", "check_secured", "serve",
     "Route", "RouteError", "load_routes", "parse_routes",
     "Routing", "RoutingError", "Target", "resolve_target", "resolve_targets",
     "strip_envelope", "target_allowed",
@@ -91,6 +93,15 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument("--host", help="HTTP listen address (WEBHOOK_HTTP_HOST)")
     parser.add_argument("--port", type=int, help="HTTP listen port (WEBHOOK_HTTP_PORT)")
+    parser.add_argument(
+        "--allow-open",
+        action="store_true",
+        default=None,
+        help=(
+            "Run with no caller credential, accepting any request "
+            "(WEBHOOK_ALLOW_OPEN). Without it the relay refuses to start unsecured"
+        ),
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(
         level=logging.INFO,
@@ -98,11 +109,19 @@ def main(argv: list[str] | None = None) -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     overrides = {
-        k: v for k, v in {"http_host": args.host, "http_port": args.port}.items()
+        k: v
+        for k, v in {
+            "http_host": args.host,
+            "http_port": args.port,
+            "allow_open": args.allow_open,
+        }.items()
         if v is not None
     }
     settings = RelaySettings(**overrides)  # type: ignore[arg-type]
     try:
         asyncio.run(serve(settings))
+    except UnsecuredRelay as exc:
+        logging.getLogger(__name__).error("%s", exc)
+        sys.exit(2)
     except KeyboardInterrupt:
         pass

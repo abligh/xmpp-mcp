@@ -615,9 +615,13 @@ holds a secret you configured:
 The rule: **if any credential is configured, every request must satisfy
 one.** A caller cannot pick a weaker path by dropping its `X-GitHub-*`
 headers to look generic — the generic provider needs `WEBHOOK_TOKEN`, and if
-that is unset there is nothing to fall back to. With no credential
-configured at all the relay is open, which is only reasonable on the default
-`127.0.0.1` bind; binding wider without one logs a warning.
+that is unset there is nothing to fall back to.
+
+With no credential configured at all the relay **refuses to start**, so a
+secret lost from an env file or a unit can't silently open it up. To run open
+on purpose (a lab, or a relay only local processes can reach), set
+`WEBHOOK_ALLOW_OPEN=true` or pass `--allow-open`. It then logs a warning at
+every start, naming the bind address.
 
 TLS is somebody else's job here (a reverse proxy), and that is fine: GitHub's
 HMAC proves the body came from a holder of the secret even over a hop you
@@ -657,6 +661,7 @@ window.
 | `WEBHOOK_TOKEN` | — | Shared secret accepted from any sender |
 | `WEBHOOK_GITHUB_SECRET` | — | GitHub HMAC secret |
 | `WEBHOOK_GITLAB_TOKEN` | — | GitLab webhook token |
+| `WEBHOOK_ALLOW_OPEN` | `false` | Start with none of the three, accepting any request. Also `--allow-open` |
 | `WEBHOOK_DEFAULT_TO` / `WEBHOOK_DEFAULT_ROOM` | — | Fallback target |
 | `WEBHOOK_MESSAGE_TYPE` | `chat` | `chat` / `normal` / `headline` |
 | `WEBHOOK_MAX_MESSAGE_BYTES` | `48000` | Stanza bytes after XML escaping; keep under the server's limit |

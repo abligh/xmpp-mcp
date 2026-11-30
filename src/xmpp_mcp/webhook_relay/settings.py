@@ -62,6 +62,13 @@ class RelaySettings(BaseSettings):
     gitlab_token: str | None = Field(
         None, description="GitLab webhook token, compared against X-Gitlab-Token"
     )
+    allow_open: bool = Field(
+        False,
+        description=(
+            "Run with none of the three credentials above, accepting any "
+            "request. Without it the relay refuses to start unsecured"
+        ),
+    )
 
     # --- delivery ---------------------------------------------------------
     default_to: str | None = Field(None, description="Recipient JID when a request names none")

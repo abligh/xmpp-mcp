@@ -588,16 +588,42 @@ def _stamp(when: datetime | None) -> str | None:
     return idle_stamp(when) if when else None
 
 
-async def serve(settings: RelaySettings) -> None:
-    """Run the relay until SIGINT/SIGTERM."""
-    if settings.http_host not in ("127.0.0.1", "::1", "localhost") and not (
-        settings.any_credential_configured
-    ):
+class UnsecuredRelay(RuntimeError):
+    """The relay was given no credential and wasn't told to run open."""
+
+
+def check_secured(settings: RelaySettings) -> None:
+    """Refuse to run open unless the operator asked for it.
+
+    With no credential every request is accepted, so a relay missing its
+    secret by accident (a typo in an env file, a unit that lost its
+    EnvironmentFile) would let anyone who can reach the port message the
+    agents. That has to be a choice: ``WEBHOOK_ALLOW_OPEN`` / ``--allow-open``.
+    """
+    if settings.any_credential_configured:
+        return
+    if not settings.allow_open:
+        raise UnsecuredRelay(
+            "No caller credential is set (WEBHOOK_TOKEN, WEBHOOK_GITHUB_SECRET "
+            "or WEBHOOK_GITLAB_TOKEN), so anyone who can reach the port could "
+            "message your agents. Set one, or set WEBHOOK_ALLOW_OPEN=true "
+            "(--allow-open) to run open on purpose."
+        )
+    if settings.http_host in ("127.0.0.1", "::1", "localhost"):
         logger.warning(
-            "Listening on %s without WEBHOOK_TOKEN or WEBHOOK_GITHUB_SECRET — "
-            "anyone who can reach this port can message your agents",
+            "Running open (WEBHOOK_ALLOW_OPEN): any local process can message your agents"
+        )
+    else:
+        logger.warning(
+            "Running open (WEBHOOK_ALLOW_OPEN) on %s: anyone who can reach this "
+            "port can message your agents",
             settings.http_host,
         )
+
+
+async def serve(settings: RelaySettings) -> None:
+    """Run the relay until SIGINT/SIGTERM."""
+    check_secured(settings)
     relay = WebhookRelay(settings)
     await relay.start()
     runner = web.AppRunner(relay.make_app())
