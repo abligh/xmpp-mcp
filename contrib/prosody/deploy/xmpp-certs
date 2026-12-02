@@ -1,6 +1,7 @@
 #!/bin/bash
-# Let's Encrypt certificates for the two client domains (JABBER_DOMAIN and
-# AGENT_DOMAIN), one certificate each. certbot answers the HTTP-01 challenge
+# Let's Encrypt certificates for the client domains (JABBER_DOMAIN and
+# AGENT_DOMAIN, plus JABBER_DOMAIN_2 and AGENT_DOMAIN_2 during a rename), one
+# certificate each. certbot answers the HTTP-01 challenge
 # itself on this container's port 80, which is published on the host's
 # localhost and reached through the host's Apache.
 #
@@ -17,6 +18,8 @@ set -euo pipefail
 
 live=/etc/letsencrypt/live
 domains=("${JABBER_DOMAIN:?}" "${AGENT_DOMAIN:?}")
+if [[ -n ${JABBER_DOMAIN_2:-} ]]; then domains+=("$JABBER_DOMAIN_2"); fi
+if [[ -n ${AGENT_DOMAIN_2:-} ]]; then domains+=("$AGENT_DOMAIN_2"); fi
 
 log() { echo "xmpp-certs: $*" >&2; }
 
