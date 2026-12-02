@@ -22,6 +22,10 @@ services:
       JABBER_DOMAIN: ${JABBER_DOMAIN:?set JABBER_DOMAIN in .env}
       AGENT_DOMAIN: ${AGENT_DOMAIN:?set AGENT_DOMAIN in .env}
       MUC_DOMAIN: ${MUC_DOMAIN:?set MUC_DOMAIN in .env}
+      # A second set of names served beside the first, during a rename.
+      JABBER_DOMAIN_2: ${JABBER_DOMAIN_2:-}
+      AGENT_DOMAIN_2: ${AGENT_DOMAIN_2:-}
+      MUC_DOMAIN_2: ${MUC_DOMAIN_2:-}
       ACME_EMAIL: ${ACME_EMAIL:-}
       ACME_STAGING: ${ACME_STAGING:-0}
       ACME_SERVER: ${ACME_SERVER:-}

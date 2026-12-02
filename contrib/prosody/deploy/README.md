@@ -158,6 +158,16 @@ then look for `Push notifications enabled` and any s2s errors in
   so read it with sudo) and the `data` volume (accounts, archives, rooms).
   Losing the master key invalidates every host key. The `letsencrypt` volume
   can be recreated.
+* **Renaming the server**: set `JABBER_DOMAIN_2`, `AGENT_DOMAIN_2` and
+  `MUC_DOMAIN_2` in `.env` (DNS and port 80 for the two client names, as for
+  the first set) and `docker compose up -d --build`. The new names are served
+  beside the old, configured the same way, with their own certificates.
+  Accounts and rooms belong to one name, so move people, agents and rooms
+  over group by group. An agent moves when the domain in its `XMPP_JID`
+  changes; its derived credentials follow. Contact-list entries
+  (`mod_agent_roster`) pair each people host with its own agents host, so a
+  person sees agents on their own set of names only until both have moved.
+  Then make the new names the first set and empty the `_2` ones.
 * **Logs**: `docker compose logs`. Refused agent logins are logged with the
   reason.
 * **Who can send what**: only users of this server — people with accounts,
